@@ -1,0 +1,448 @@
+<!doctype html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8" />
+  <title>Bitcoin Sandbox Tycoon — Simulator</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <style>
+    :root{--bg:#071029;--card:#0f1724;--muted:#9aa4bf;--accent:#10b981}
+    html,body{height:100%;margin:0;font-family:Inter, system-ui, Arial;color:#e6eef8;background:linear-gradient(180deg,#071029,#081126)}
+    .app{max-width:1200px;margin:18px auto;padding:14px;display:grid;grid-template-columns:1fr 380px;gap:14px}
+    .card{background:linear-gradient(180deg,rgba(255,255,255,0.02),transparent);padding:14px;border-radius:12px;box-shadow:0 6px 18px rgba(2,6,23,0.6)}
+    h1{font-size:18px;margin:0 0 8px}
+    .chart{height:420px;background:linear-gradient(180deg,#071c2a, #02101a);border-radius:10px;padding:8px}
+    canvas{width:100%;height:100%;display:block}
+    .side{display:flex;flex-direction:column;gap:10px}
+    .row{display:flex;gap:8px;align-items:center}
+    .v{display:flex;flex-direction:column}
+    label{font-size:12px;color:var(--muted)}
+    .big{font-size:20px;font-weight:700}
+    input[type=range]{width:100%}
+    button{background:#0ea5a0;border:0;padding:8px 12px;border-radius:8px;color:#02111a;font-weight:700;cursor:pointer}
+    .btn-red{background:#ef4444;color:white}
+    .log{height:120px;overflow:auto;background:rgba(255,255,255,0.02);padding:8px;border-radius:8px;font-size:13px}
+    .controls{display:flex;gap:8px}
+    input[type=number]{width:120px;padding:6px;border-radius:8px;border:1px solid rgba(255,255,255,0.06);background:transparent;color:inherit}
+    .stats{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+    .stat{background:rgba(255,255,255,0.02);padding:8px;border-radius:8px}
+    footer{grid-column:1/-1;color:var(--muted);font-size:13px;margin-top:8px;text-align:center}
+    .green{color:#10b981} .red{color:#ef4444}
+    /* Shop */
+    .shop{display:flex;flex-direction:column;gap:8px}
+    .shop-list{max-height:240px;overflow:auto;background:rgba(255,255,255,0.02);padding:8px;border-radius:8px}
+    .item{display:flex;justify-content:space-between;padding:8px;border-radius:8px;margin-bottom:6px;background:linear-gradient(180deg,rgba(255,255,255,0.01),transparent)}
+    .small{font-size:13px}
+    .battery{display:flex;gap:8px;align-items:center}
+    .bar{height:12px;background:rgba(255,255,255,0.06);border-radius:8px;flex:1;overflow:hidden}
+    .bar > i{display:block;height:100%;background:linear-gradient(90deg,#10b981,#06b6d4);width:100%}
+    .leader{max-height:160px;overflow:auto;padding:8px;background:rgba(255,255,255,0.02);border-radius:8px}
+    .muted{color:var(--muted)}
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="card">
+      <h1>Bitcoin Sandbox Tycoon — Simulator</h1>
+      <div class="chart" id="chartWrap">
+        <canvas id="chart"></canvas>
+      </div>
+
+      <div style="display:flex;justify-content:space-between;margin-top:10px;align-items:center">
+        <div>
+          <div class="muted">Current price</div>
+          <div id="price" class="big">$0.00</div>
+        </div>
+        <div>
+          <div class="muted">Trend</div>
+          <div id="trend" class="big">—</div>
+        </div>
+        <div>
+          <div class="muted">Sim speed</div>
+          <input id="speed" type="range" min="50" max="2000" value="400">
+        </div>
+        <div>
+          <button id="pause">Pause</button>
+          <button id="reset" class="btn-red">Reset</button>
+        </div>
+      </div>
+
+      <div style="display:flex;gap:8px;margin-top:10px;align-items:center">
+        <div style="flex:1">
+          <div class="muted">Player name</div>
+          <input id="playerName" type="text" value="Player" style="padding:6px;border-radius:8px;border:1px solid rgba(255,255,255,0.06);background:transparent;color:inherit">
+        </div>
+        <div style="width:220px">
+          <div class="muted">Battery</div>
+          <div class="battery">
+            <div class="bar"><i id="barInner" style="width:100%"></i></div>
+            <div id="batteryText" class="big">100%</div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <div class="card side">
+      <div class="v">
+        <label>Holdings</label>
+        <div class="stats">
+          <div class="stat">
+            <div class="muted">Bitcoin</div>
+            <div id="btc" style="font-weight:800">1.00000000 BTC</div>
+          </div>
+          <div class="stat">
+            <div class="muted">USD</div>
+            <div id="usd" style="font-weight:800">$20,000.00</div>
+          </div>
+        </div>
+      </div>
+
+      <div style="margin-top:8px">
+        <label>Buy / Sell</label>
+        <div class="controls">
+          <input id="amount" type="number" step="0.0001" value="0.1" min="0">
+          <select id="unit"><option value="btc">BTC</option><option value="usd">USD</option></select>
+        </div>
+        <div style="display:flex;gap:8px;margin-top:8px">
+          <button id="buy">Buy</button>
+          <button id="sell" class="btn-red">Sell</button>
+          <button id="all">All</button>
+        </div>
+      </div>
+
+      <div style="margin-top:10px">
+        <label>Trade log</label>
+        <div class="log" id="log"></div>
+      </div>
+
+      <div style="margin-top:10px">
+        <label>Shop</label>
+        <div class="shop">
+          <div style="display:flex;gap:8px">
+            <select id="shopCategory">
+              <option value="products">Продукти</option>
+              <option value="boosters">Бустери</option>
+              <option value="phones">Телефони</option>
+              <option value="batteries">Батареї</option>
+            </select>
+            <button id="openShop">Відкрити магазин</button>
+          </div>
+          <div class="shop-list" id="shopList"></div>
+        </div>
+      </div>
+
+      <div style="margin-top:10px">
+        <label>Volatility</label>
+        <div style="display:flex;gap:8px;margin-top:6px">
+          <button id="vol_up">Increase</button>
+          <button id="vol_down" class="btn-red">Decrease</button>
+        </div>
+        <div class="muted" style="margin-top:6px">Volatility: <span id="vol">1.0</span></div>
+      </div>
+
+      <div style="margin-top:10px">
+        <label>Leaderboard (локальний)</label>
+        <div class="leader" id="leaderboard"></div>
+        <div style="display:flex;gap:8px;margin-top:8px">
+          <button id="saveScore">Зберегти свій рахунок</button>
+          <button id="resetBoard" class="btn-red">Скинути рейтинг</button>
+        </div>
+      </div>
+
+    </div>
+
+    <footer>Sandbox Tycoon: старт — <strong>1 BTC</strong> і <strong>$20,000</strong>. Батарея -1% кожні 5 хв. Коли батарея 0% — торгівля блокується. Рейтинг зберігається локально в браузері.</footer>
+  </div>
+
+  <script>
+    // --- Canvas/chart state (based on previous version) ---
+    const canvas = document.getElementById('chart');
+    const ctx = canvas.getContext('2d');
+    let width, height, dpr = window.devicePixelRatio || 1;
+    const priceEl = document.getElementById('price');
+    const trendEl = document.getElementById('trend');
+    const btcEl = document.getElementById('btc');
+    const usdEl = document.getElementById('usd');
+    const logEl = document.getElementById('log');
+    const speedEl = document.getElementById('speed');
+    const volEl = document.getElementById('vol');
+    const barInner = document.getElementById('barInner');
+    const batteryText = document.getElementById('batteryText');
+    const shopList = document.getElementById('shopList');
+    const shopCategory = document.getElementById('shopCategory');
+    const playerNameInput = document.getElementById('playerName');
+
+    let priceHistory = [];
+    let basePrice = 35000 + Math.random()*15000;
+    let price = basePrice;
+    let volatility = 1.0;
+    let momentum = 0;
+    let running = true;
+    let interval = 400;
+
+    // Holdings
+    let holdings = { btc: 1.0, usd: 20000 };
+
+    // Battery
+    let battery = 100; // percent
+    const BATTERY_DROP_MS = 5 * 60 * 1000; // 5 minutes in ms
+    // For debugging you can change BATTERY_DROP_MS to 3000 (3s)
+
+    // Boosters state
+    let boosters = { profitMult: 1.0, expiresAt: 0 };
+
+    // Shop items (prices in USD)
+    const SHOP = {
+      products: [
+        {id:'energy_drink', name:'Енергетик (+5%)', price:5, effect:{battery:+5}},
+        {id:'sandwich', name:'Сендвіч (+2%)', price:3, effect:{battery:+2}},
+      ],
+      boosters: [
+        {id:'profit2', name:'x2 Profit (10 хв)', price:200, effect:{booster:{profitMult:2, duration:10*60*1000}}},
+        {id:'fasttrade', name:'+50% Trading Speed (5 хв)', price:120, effect:{booster:{speedMult:1.5, duration:5*60*1000}}},
+      ],
+      phones: [
+        {id:'phone_basic', name:'Nokia (cosmetic)', price:20, effect:{}},
+        {id:'phone_flag', name:'FancyPhone (cosmetic)', price:200, effect:{}},
+      ],
+      batteries: [
+        {id:'powerbank_small', name:'Powerbank +25%', price:25, effect:{battery:+25}},
+        {id:'powerbank_big', name:'Powerbank +60%', price:70, effect:{battery:+60}},
+      ]
+    };
+
+    function resize(){
+      width = canvas.clientWidth; height = canvas.clientHeight;
+      canvas.width = width * dpr; canvas.height = height * dpr;
+      ctx.setTransform(dpr,0,0,dpr,0,0);
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    function pushPrice(p){ priceHistory.push(p); if(priceHistory.length > 300) priceHistory.shift(); }
+    for(let i=0;i<100;i++){ price *= (1 + (Math.random()-0.5)*0.02); pushPrice(price); }
+
+    function draw(){
+      ctx.clearRect(0,0,width,height);
+      ctx.fillStyle = 'rgba(255,255,255,0.02)'; ctx.fillRect(0,0,width,height);
+      const max = Math.max(...priceHistory);
+      const min = Math.min(...priceHistory);
+      const pad = (max-min)*0.12 || 10;
+      const top = max+pad, bottom = min-pad;
+      const len = priceHistory.length;
+      const stepX = width / Math.max(1, len-1);
+      ctx.lineWidth = 2.5;
+      for(let i=0;i<len-1;i++){
+        const p1 = priceHistory[i], p2 = priceHistory[i+1];
+        const x1 = i*stepX, x2 = (i+1)*stepX;
+        const y1 = height - ( (p1 - bottom) / (top-bottom) * height );
+        const y2 = height - ( (p2 - bottom) / (top-bottom) * height );
+        ctx.beginPath(); ctx.moveTo(x1,y1); ctx.lineTo(x2,y2);
+        ctx.strokeStyle = (p2>=p1)? 'rgba(16,185,129,0.95)' : 'rgba(239,68,68,0.95)';
+        ctx.stroke();
+      }
+      ctx.fillStyle = 'rgba(255,255,255,0.8)'; ctx.font='12px monospace';
+      ctx.fillText('$' + formatNum(price.toFixed(2)), 8, 16);
+    }
+
+    function formatNum(s){ return Number(s).toLocaleString(); }
+
+    function step(){
+      const rnd = (Math.random()-0.5) * 2;
+      momentum = momentum*0.95 + rnd*0.3;
+      const changePct = (momentum * 0.001 * volatility) + (Math.random()-0.5)*0.002*volatility;
+      price = Math.max(0.1, price * (1 + changePct * (boosters.speedMult || 1)));
+      pushPrice(price);
+      updateUI(); draw();
+    }
+
+    function loop(){ if(running) step(); }
+    let timer = setInterval(loop, interval);
+
+    function updateUI(){
+      priceEl.textContent = '$' + formatNum(price.toFixed(2));
+      const last = priceHistory[priceHistory.length-2] || price;
+      const dir = (price >= last) ? '▲ up' : '▼ down';
+      trendEl.textContent = dir; trendEl.className = (price>=last)?'green':'red';
+      btcEl.textContent = holdings.btc.toFixed(8) + ' BTC';
+      usdEl.textContent = '$' + formatNum(holdings.usd.toFixed(2));
+      barInner.style.width = battery + '%';
+      batteryText.textContent = battery + '%';
+      // boosters display in title
+      if(boosters.expiresAt && Date.now() < boosters.expiresAt){
+        const remaining = Math.ceil((boosters.expiresAt - Date.now())/1000);
+        document.getElementById('openShop').textContent = 'Магазин ('+remaining+'s booster)';
+      } else {
+        document.getElementById('openShop').textContent = 'Відкрити магазин';
+      }
+    }
+
+    // controls
+    document.getElementById('pause').addEventListener('click', ()=>{ running = !running; document.getElementById('pause').textContent = running? 'Pause':'Resume'; });
+    document.getElementById('reset').addEventListener('click', ()=>{ resetAll(); });
+    speedEl.addEventListener('input', ()=>{ clearInterval(timer); interval = Number(speedEl.value); timer = setInterval(loop, interval); });
+
+    document.getElementById('vol_up').addEventListener('click', ()=>{ volatility *= 1.25; volEl.textContent = volatility.toFixed(2); });
+    document.getElementById('vol_down').addEventListener('click', ()=>{ volatility = Math.max(0.2, volatility/1.25); volEl.textContent = volatility.toFixed(2); });
+
+    // trading
+    document.getElementById('buy').addEventListener('click', ()=>{ trade('buy'); });
+    document.getElementById('sell').addEventListener('click', ()=>{ trade('sell'); });
+    document.getElementById('all').addEventListener('click', ()=>{ document.getElementById('amount').value = 'ALL'; document.getElementById('unit').value='btc'; });
+
+    function addLog(txt){ const el = document.createElement('div'); el.textContent = '['+ new Date().toLocaleTimeString()+'] ' + txt; logEl.prepend(el); }
+
+    function trade(side){
+      if(battery <= 0) return addLog('Батарея 0% — купи енергію, щоб торгувати.');
+      const raw = document.getElementById('amount').value;
+      const unit = document.getElementById('unit').value;
+      if(raw === '' ) return; let amt;
+      if(raw === 'ALL'){
+        if(side === 'buy') { amt = holdings.usd; } else { amt = holdings.btc; }
+      } else { amt = Number(raw); if(isNaN(amt) || amt <= 0) return addLog('Invalid amount'); }
+
+      const profitMultiplier = (boosters.profitMult || 1);
+
+      if(side === 'buy'){
+        if(unit === 'usd'){
+          const usd = (raw==='ALL')? holdings.usd : amt;
+          if(usd > holdings.usd) return addLog('Недостатньо USD');
+          const btcBought = usd / price;
+          holdings.usd -= usd; holdings.btc += btcBought;
+          addLog('BUY ' + btcBought.toFixed(8) + ' BTC for $' + usd.toFixed(2));
+        } else {
+          const btcWanted = (raw==='ALL')? holdings.btc : amt;
+          const cost = btcWanted * price;
+          if(cost > holdings.usd) return addLog('Недостатньо USD');
+          holdings.usd -= cost; holdings.btc += btcWanted;
+          addLog('BUY ' + btcWanted.toFixed(8) + ' BTC for $' + cost.toFixed(2));
+        }
+      } else {
+        // sell
+        if(unit === 'btc'){
+          const btc = (raw==='ALL')? holdings.btc : amt;
+          if(btc > holdings.btc) return addLog('Недостатньо BTC');
+          let proceeds = btc * price;
+          proceeds *= profitMultiplier; // boosters affect proceeds
+          holdings.btc -= btc; holdings.usd += proceeds;
+          addLog('SELL ' + btc.toFixed(8) + ' BTC for $' + proceeds.toFixed(2));
+        } else {
+          const usd = (raw==='ALL')? holdings.usd : amt;
+          const btcNeeded = usd / price;
+          if(btcNeeded > holdings.btc) return addLog('Недостатньо BTC');
+          let proceeds = usd * (boosters.profitMult || 1);
+          holdings.btc -= btcNeeded; holdings.usd += proceeds;
+          addLog('SELL ' + btcNeeded.toFixed(8) + ' BTC for $' + proceeds.toFixed(2));
+        }
+      }
+      updateUI(); updateLeaderboard();
+    }
+
+    // battery drain
+    let nextBatteryDrop = Date.now() + BATTERY_DROP_MS;
+    function batteryTick(){
+      const now = Date.now();
+      if(now >= nextBatteryDrop){ battery = Math.max(0, battery - 1); nextBatteryDrop += BATTERY_DROP_MS; updateUI(); }
+      // schedule next check
+      requestAnimationFrame(batteryTick);
+    }
+    batteryTick();
+
+    // Shop UI
+    function renderShop(){
+      const cat = shopCategory.value;
+      const items = SHOP[cat];
+      shopList.innerHTML = '';
+      items.forEach(it =>{
+        const div = document.createElement('div'); div.className='item';
+        const left = document.createElement('div'); left.innerHTML = '<div style="font-weight:700">'+it.name+'</div><div class="small muted">$'+it.price+'</div>';
+        const right = document.createElement('div');
+        const btn = document.createElement('button'); btn.textContent='Купити'; btn.addEventListener('click', ()=>{ buyItem(it); });
+        right.appendChild(btn);
+        div.appendChild(left); div.appendChild(right);
+        shopList.appendChild(div);
+      });
+    }
+    shopCategory.addEventListener('change', renderShop);
+    document.getElementById('openShop').addEventListener('click', ()=>{ renderShop(); shopList.scrollIntoView({behavior:'smooth'}); });
+
+    function buyItem(item){
+      if(item.price > holdings.usd) return addLog('Недостатньо USD для покупки '+item.name);
+      holdings.usd -= item.price;
+      // apply effect
+      if(item.effect && item.effect.battery){ battery = Math.min(100, battery + item.effect.battery); addLog('Куплено '+item.name+' — батарея +'+item.effect.battery+'%'); }
+      if(item.effect && item.effect.booster){ const now = Date.now(); boosters.profitMult = item.effect.booster.profitMult || boosters.profitMult || 1; boosters.speedMult = item.effect.booster.speedMult || boosters.speedMult || 1; boosters.expiresAt = now + item.effect.booster.duration; addLog('Куплено '+item.name+' — booster активовано!'); scheduleBoosterExpiry(); }
+      if(item.effect && Object.keys(item.effect).length===0){ addLog('Куплено '+item.name+' (cosmetic)'); }
+      updateUI(); updateLeaderboard();
+    }
+
+    function scheduleBoosterExpiry(){
+      if(boosters.expiresAt){
+        const id = setInterval(()=>{
+          if(Date.now() >= boosters.expiresAt){ boosters = {profitMult:1.0, expiresAt:0, speedMult:1.0}; clearInterval(id); addLog('Booster закінчився'); updateUI(); }
+        }, 1000);
+      }
+    }
+
+    // Leaderboard (localStorage)
+    const LB_KEY = 'btc_sim_leaderboard_v1';
+    function loadLeaderboard(){
+      try{ const raw = localStorage.getItem(LB_KEY); if(!raw) return []; return JSON.parse(raw); }catch(e){return []}
+    }
+    function saveLeaderboard(data){ localStorage.setItem(LB_KEY, JSON.stringify(data)); }
+    function updateLeaderboard(){
+      const data = loadLeaderboard();
+      const name = playerNameInput.value || 'Player';
+      const totalUSD = holdings.usd + holdings.btc * price;
+      // update or insert local entry (not saving automatically, only when user clicks Save)
+      const html = [];
+      const top = data.slice().sort((a,b)=>b.total - a.total).slice(0,10);
+      top.forEach((p,idx)=> html.push('<div>'+ (idx+1)+'. <strong>'+escapeHtml(p.name)+'</strong> — $'+formatNum(p.total.toFixed(2)) +'</div>'));
+      html.unshift('<div style="margin-bottom:6px;color:var(--muted)">Your current net worth: $'+formatNum(totalUSD.toFixed(2))+'</div>');
+      document.getElementById('leaderboard').innerHTML = html.join('');
+    }
+
+    function saveMyScore(){
+      const data = loadLeaderboard();
+      const name = playerNameInput.value || 'Player';
+      const totalUSD = holdings.usd + holdings.btc * price;
+      data.push({name:name, total: totalUSD, ts: Date.now()});
+      saveLeaderboard(data);
+      addLog('Рейтинг збережено');
+      updateLeaderboard();
+    }
+    document.getElementById('saveScore').addEventListener('click', saveMyScore);
+    document.getElementById('resetBoard').addEventListener('click', ()=>{ localStorage.removeItem(LB_KEY); addLog('Рейтинг скинуто'); updateLeaderboard(); });
+
+    function escapeHtml(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+    // helper: reset
+    function resetAll(){
+      price = basePrice = 30000 + Math.random()*20000; priceHistory = []; for(let i=0;i<80;i++){ price *= (1 + (Math.random()-0.5)*0.02); pushPrice(price);} holdings={btc:1.0,usd:20000}; battery=100; boosters={profitMult:1.0,expiresAt:0}; logEl.innerHTML=''; updateUI(); draw(); updateLeaderboard(); addLog('Сховище скинуто');
+    }
+
+    // simple autosave of player name to localStorage for convenience
+    playerNameInput.addEventListener('change', ()=>{ localStorage.setItem('btc_sim_player', playerNameInput.value); });
+    (function loadPlayerName(){ const n = localStorage.getItem('btc_sim_player'); if(n) playerNameInput.value = n; })();
+
+    // initializations
+    renderShop(); updateUI(); draw(); updateLeaderboard();
+
+    // small animation for battery drop info (optional): show time until next -1%
+    (function batteryTimerUI(){
+      function loopUI(){
+        const remaining = Math.max(0, Math.ceil((nextBatteryDrop - Date.now())/1000));
+        const mins = Math.floor(remaining/60); const secs = remaining%60;
+        // Append small info to footer via document.title (or keep it simple)
+        document.title = 'BTC Tycoon — Battery: '+battery+'% | Next - in '+mins+':'+String(secs).padStart(2,'0');
+        requestAnimationFrame(loopUI);
+      }
+      loopUI();
+    })();
+
+    // make sure booster expiry scheduler runs if loading an existing booster (not persisted across reloads in this simple version)
+    scheduleBoosterExpiry();
+
+  </script>
+</body>
+</html>
